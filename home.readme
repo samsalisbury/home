@@ -1,0 +1,78 @@
+# Shell startup cleanup: notes to resume from
+
+Last worked on 2026-12-14, after migrating from tmux to Rex.
+
+## Done so far (not committed)
+
+Check with `git-dotfiles` (GIT_DIR=$HOME/home.git GIT_WORK_TREE=$HOME):
+`git status`, then `git diff`.
+
+- `~/.bashrc`: `log` is now only for startup scripts. It is unset after the
+  startup footer. `dbg`, `bnc` and `trace` use a private `_rc_log` instead, so
+  they still work afterwards. Typing `log` now runs macOS's `/usr/bin/log`.
+- `~/funcs/new.bash`: `new` uses its own `_new_log`, so it no longer depends
+  on `log`.
+- `~/.bashrc.d/10-tmux-start-or-attach.bash`: does nothing unless
+  `TMUX_AUTOSTART=1` is set. `~/.tmux.conf` and the plugins are untouched.
+- `~/.bashrc.d/20-load-darkmode.bash`: loads `~/bin/darkmode` only inside
+  tmux. It also sets `SHIM_PATH` and adds it to PATH, also only inside tmux.
+  The darkmode script itself had also defined a `log` of its own.
+- `~/.bashrc.d/10-basics.bash`: no longer sets `SHIM_PATH` or adds the shims
+  folder to PATH.
+- Deleted `~/bin/shims/ls` and `~/bin/shims/jq` (generated and git-ignored).
+  Rex now switches light/dark itself, and Neovim follows it.
+  `~/bin/shims/.claude/` is an empty folder Claude Code created by accident.
+  Safe to delete.
+- Unrelated: `~/.claude/settings.json` also shows as modified in the dotfiles
+  repo. That change was not part of this work.
+
+Startup went from about 0.9s to about 0.13s.
+
+## Rex config
+
+`~/.config/rex/init.lua` holds the bindings migrated from `~/.tmux.conf`, plus
+tmux's built-in defaults that have a Rex action: o, x, z, !, [, n, p, `,`,
+&, s, $ and 1-9 (tab 1 is the first tab). It isn't in the dotfiles repo yet.
+`~/.config` is ignored, so adding it needs
+`git add -f ~/.config/rex/init.lua`.
+
+## Next steps, in suggested order
+
+1. **Helpers `.bashrc` leaves in every shell.** Generic names such as `run`,
+   `include`, `os`, `has`, `now`, `lower`, `dur`, `since`, `bench`, `msg`,
+   `readconf`, `writeconf` and `source-if-exists`, plus the startup-step
+   functions (`basics`, `aliases`, `langs`, `autocomplete`, `git-dotfiles`,
+   `extra-funcs`, `tmux-start-or-attach`, `load-darkmode`, `creds`).
+   Open question: which ones do you call yourself? Likely keep: `pathadd`,
+   `path`, `reload`, `benchmark`, `bench_on`/`bench_off`,
+   `debug_on`/`debug_off`, and the `dbg`/`bnc`/`trace` they depend on.
+   Unset the rest after the footer, like `log`.
+2. **`60-autocomplete.bash`:**
+   - Remove the leftover debugging completion for `mytool`, which only echoes
+     variables.
+   - Stop the `curl` download of git-completion.bash at startup, which runs
+     when the file is missing. Vendor the file instead, or use Homebrew's
+     git completion.
+   - `funcs/aliascompletion.bash` makes a temp file under `/tmp` on every
+     startup.
+   - The AWS completer path is `/usr/local/bin`, from the Intel-Mac Homebrew
+     layout.
+3. **`90-extra-funcs.bash`:** remove `rec`. Its comment says it's temporary
+   (for recovering nix config), and it reads `/dev/dm-2`, a Linux device path.
+4. **Old-setup leftovers:**
+   - `50-langs.bash`: `/usr/local/go/bin`, `/usr/local/opt/ruby/bin`.
+   - `10-basics.bash`: `/opt/homebrew/opt/ruby/bin`, alongside rbenv. Check
+     which Ruby you actually use.
+   - `.bash_profile`: the Google Cloud SDK lines. Is it still installed?
+   - `.bashrc`: the pnpm block appended at the end.
+   - `.bashrc`: the start time measured with `perl` on every startup, which
+     could use `$EPOCHREALTIME` instead.
+5. **`70-docker.bash`:** defines a function called `docker`, which unsets itself
+   and then checks the Docker socket on every startup. Rename it
+   (e.g. `docker-status`) so it can't shadow the real `docker` command.
+6. **`40-creds.bash` and `funcs/creds.bash`:** not reviewed, because they may
+   hold secrets. `40-creds.bash` calls `log` twice during startup, which still
+   works. Review them yourself, or say what to look for.
+7. **tmux, when you're ready to let it go:** remove
+   `10-tmux-start-or-attach.bash`, `20-load-darkmode.bash`, `~/bin/darkmode`,
+   `~/.tmux.conf`, `~/.tmux-osx.conf` and `~/.tmux/`.
