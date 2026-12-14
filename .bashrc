@@ -42,10 +42,11 @@ bench() { local start; B=""
 }
 reload() { source ~/.bash_profile; }
 CTX="$(basename "${BASH_SOURCE[0]}")"
-dbg() { $DEBUG || return 0; log "DEBUG: $CTX: $*"; }
-bnc() { $BENCH || return 0; log "BENCH: $CTX: $*"; }
-trace() { $TRACE || return 0; log "TRACE: $CTX: $*"; }
-log() { printf "%s\n" "$*" >&2; }
+dbg() { $DEBUG || return 0; _rc_log "DEBUG: $CTX: $*"; }
+bnc() { $BENCH || return 0; _rc_log "BENCH: $CTX: $*"; }
+trace() { $TRACE || return 0; _rc_log "TRACE: $CTX: $*"; }
+_rc_log() { printf "%s\n" "$*" >&2; }
+log() { _rc_log "$@"; }
 msg() { $SILENT && return 0; MSGS+=("$*"); }; MSGS=()
 run() { trace "run: \$ $*"
 	CTX="$CTX: run: $1" bench "$@" && { dbg "run: $1: succeeded$B"; return 0; }
@@ -69,7 +70,7 @@ include() { local code start fn_name file="$1" filename
 	fn_name="$(sed -E 's/[[:digit:]]{2}\-(.*)\.bash/\1/' <<< "$filename")"
 	$BENCH && bnc "$filename $(since "$start")"
 	run $fn_name && return 0
-	(( code == STOP )) && MSG=dbg || MSG=log
+	(( code == STOP )) && MSG=dbg || MSG=_rc_log
 	$MSG "$file failed with exit code $code, skipping remaining files."
 	return "$code"
 }
@@ -101,6 +102,10 @@ $SILENT || {
 	msg "Loaded .bash_profile in $(since "$START")s"
 	for M in "${MSGS[@]}"; do log "$M"; done
 }
+
+# log is only for startup scripts; don't leave it in the interactive shell.
+# dbg, bnc and trace use _rc_log so they keep working after this.
+unset -f log
 
 
 # pnpm

@@ -1,4 +1,5 @@
 
+_new_log() { printf "%s\n" "$*" >&2; }
 _template() { cat "$HOME/funcs/new.templates/$1"; }
 
 new() {
@@ -6,7 +7,7 @@ new() {
 		set -eu
 		test -n "$1"
 		if test -f "$1"; then
-			log "File '$1' already exists, opening as-is..."
+			_new_log "File '$1' already exists, opening as-is..."
 		else
 			local DIR
 			DIR="$(dirname "$1")"
@@ -49,7 +50,7 @@ _new_based_on_extension() { local FILENAME="$1"
 }
 
 _new_file() { local FILENAME="$1"; local BODY="$2"
-	log "Creating new file: $1"
+	_new_log "Creating new file: $1"
 	TRIMMED="$(echo -n "$BODY" | sed -E -e 's/^\t{2}(.*)$/\1/g' -e '/^\t$/d' | tail -n +2)"
 	echo -n "$TRIMMED" > "$FILENAME"
 }
@@ -60,7 +61,7 @@ _new_file_from_template() { local TEMPLATE="$1" FILENAME="$2"
 
 _new_executable() { local FILENAME="$1"; local BODY="$2"
 	_new_file "$FILENAME" "$BODY"
-	log "Making it executable..."
+	_new_log "Making it executable..."
 	chmod +x "$FILENAME"
 }
 
@@ -129,23 +130,23 @@ _get_go_package() {
 	# First see if there's a package already in this dir.
 	local GOFILE
 	if GOFILE="$(find "$DIR" -name "*.go" -maxdepth 1 -mindepth 1 2> /dev/null | head -n1)"; then
-		log "Found go file '$GOFILE' in $DIR/"
+		_new_log "Found go file '$GOFILE' in $DIR/"
 		if [[ -n "$GOFILE" ]]; then
 			if PACKAGE="$(ggrep -Pom 1 '^package \K\w+' "$GOFILE")"; then
-				log "Package '$PACKAGE' found in $DIR"
+				_new_log "Package '$PACKAGE' found in $DIR"
 				echo "$PACKAGE"
 				return 0
 			else
-				log "No package found in '$GOFILE'"
+				_new_log "No package found in '$GOFILE'"
 			fi
 		else
-			log "No go files found in $DIR/"
+			_new_log "No go files found in $DIR/"
 		fi
 	fi
 
 	# If not, is this file called 'main.go'?
 	if [[ "$FILE" = "main.go" ]]; then
-		log "File is 'main.go' so using package name 'main'"
+		_new_log "File is 'main.go' so using package name 'main'"
 		echo "main"
 		return 0
 	fi
@@ -153,11 +154,11 @@ _get_go_package() {
 	# Otherwise us the directory's name.
 	local DIRNAME
 	if DIRNAME="$(basename "$(realpath "$DIR")")"; then
-		log "Using directory name '$DIRNAME' as go package name."
+		_new_log "Using directory name '$DIRNAME' as go package name."
 		echo "$DIRNAME"
 		return 0
 	fi
-	log "Error: Unable to guess package name for $1"
+	_new_log "Error: Unable to guess package name for $1"
 	return 1
 }
 
