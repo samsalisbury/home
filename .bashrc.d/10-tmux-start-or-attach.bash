@@ -4,7 +4,12 @@
 # then it attaches to the first unattached session.
 # If there are sessions and they are all attached, it doesn't start tmux
 # at all and just provides a plain shell.
+# It does nothing unless TMUX_AUTOSTART=1 is set in the environment.
 tmux-start-or-attach() {
+	[[ "${TMUX_AUTOSTART:-}" == 1 ]] || {
+		dbg "TMUX_AUTOSTART is not 1, so don't start tmux."
+		return 0
+	}
 	has tmux || {
 		dbg "Tmux is not installed so do nothing."
 		return 0
